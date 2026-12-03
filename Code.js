@@ -2082,20 +2082,24 @@ function mergeNameVariants(apply) {
     });
     return changed ? out.join(',') : null;
   }
+  var summary = {};
   function run(){
     TARGETS.forEach(function(tg){
       var sh = s.getSheetByName(tg[0]); if (!sh || sh.getLastRow() < 2 || sh.getLastColumn() < tg[1]) return;
-      var vals = sh.getRange(2, tg[1], sh.getLastRow()-1, 1).getValues();
+      var rng = sh.getRange(2, tg[1], sh.getLastRow()-1, 1), vals = rng.getValues(), any = false;
       vals.forEach(function(v, i){
         var nv = fix(v[0], tg[2]); if (nv === null) return;
         changes.push(tg[0] + ' row ' + (i+2) + ': "' + v[0] + '" → "' + nv + '"');
-        if (apply) sh.getRange(i+2, tg[1]).setValue(nv);
+        var sk = tg[0] + ' col ' + tg[1] + ' | "' + v[0] + '" → "' + nv + '"';
+        summary[sk] = (summary[sk] || 0) + 1;
+        vals[i][0] = nv; any = true;
       });
+      if (apply && any) rng.setValues(vals);   // one write per column
     });
   }
   if (apply) withLock(run); else run();
   if (apply) { try { var c = CacheService.getScriptCache(); c.remove('c_getAllTasks'); c.remove('c_getLists'); } catch (e) {} }
-  return { status:'ok', applied: !!apply, changed: changes.length, changes: changes.slice(0, 300),
+  return { status:'ok', applied: !!apply, changed: changes.length, summary: summary, changes: changes.slice(0, 300),
     lookalikesNotMerged: Object.keys(lookalikes).map(function(n){ return n + ' (' + lookalikes[n] + ')'; }) };
 }
 
