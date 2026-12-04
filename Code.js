@@ -2390,6 +2390,19 @@ function doPost(e) {
         hit0.push({ row:t0+1, name:tr0[t0][0], role:tr0[t0][1], weeklyTarget:tr0[t0][2], email:tr0[t0][4], active:tr0[t0][5], excludedNow:isExcludedMember(tr0[t0][0]), startDate:MEMBER_START_DATES[String(tr0[t0][0]).trim()]||'' });
       return respond({status:'ok', rows:hit0});
     }
+    if (data.action === 'debugDprSubmissions') {   // manager-only, read-only: a member's DPR_SUBMISSIONS records (what each DPR touched, and the rows' state just before)
+      if (!isManager(authEmail)) return respond({status:'error',code:'forbidden'});
+      var dsSh = db().getSheetByName(DPR_SUBS_TAB), dsOut = [];
+      if (dsSh && dsSh.getLastRow() > 1) dsSh.getRange(2, 1, dsSh.getLastRow()-1, DPR_SUBS_HEADERS.length).getValues().forEach(function(r){
+        if (String(r[1]||'').trim().toLowerCase() !== String(data.member||'').trim().toLowerCase()) return;
+        var u = {}; try { u = JSON.parse(r[7] || '{}'); } catch (e) {}
+        var f = {}; try { f = JSON.parse(r[6] || '{}'); } catch (e) {}
+        dsOut.push({ day: cellDate(r[0]), submittedAt: String(r[3]), editedAt: String(r[4]), edits: r[5],
+          touched: Object.keys(u.snap || {}).map(function(id){ var sn = u.snap[id]; return id + ' before: N=' + sn[14] + ' P=' + sn[16] + ' Q=' + sn[17] + ' AD=' + sn[30]; }),
+          created: u.created || [], formAssigned: (f.assigned || []).map(function(a){ return a.key + '=' + a.status; }) });
+      });
+      return respond({ status:'ok', records: dsOut });
+    }
     if (data.action === 'mergeNameVariants') { if (!isManager(authEmail)) return respond({status:'error',code:'forbidden'}); return respond(mergeNameVariants(data.apply === true)); }
     if (data.action === 'testCrmActivityPoints') {   // manager-only, writes nothing: what a CRM payload would score
       if (!isManager(authEmail)) return respond({status:'error',code:'forbidden'});
