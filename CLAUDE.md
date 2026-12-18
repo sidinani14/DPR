@@ -106,6 +106,13 @@
   - **Overdue visits** are pushed due this Saturday, with the original date kept in the notes. `pushVisitTasks` records each pushed task in `openTasks`, so `flagMissedVisits` no longer adds a duplicate "MISSED VISIT" row.
   - **`rebuildVisitPlanner {apply}`** (manager action) rebuilds col H from Done visit tasks (not rejected), MEETING_LOG and DPER SiteVisitDone. Col H never moves backwards. On apply it also voids Not-Started auto-scheduled visit tasks and runs the sync. It's a dry run by default.
 
+## Fresh-start cleanup (2026-12-18, @440)
+- **Newest entries on top**: these tabs insert new rows under the header (`prependRow`): DAILY_SUMMARY, MEETING_LOG, CRM_LOG, LEADS, BILLING, SITE_ISSUES, BLOCK_LOG, DECISION_LOG, FIELD_WORK, SOCIAL_MEDIA_LOG. Existing rows were re-sorted newest-first once.
+- Rows in those tabs shift on every insert, so **never write by a row number the browser sent**. Use `rowForId(sheet, row, id)`, which checks col A and finds the record if it moved. All row-addressed actions use it now: disposeBlock, parkTask, unparkTask, reassignTask, completeDirectorItem, approveMeetingLog. Pages send `taskId`/`logId` with `row`.
+- **TASK_ASSIGNMENTS still appends at the bottom, on purpose.** DPR undo snapshots (DPR_SUBMISSIONS), BLOCK_LOG col C and approval pages hold its row numbers. Its "newest first" is a filter view instead: "Latest first (by Assigned Date)".
+- Retired: billables (DPR section hidden, approval panels removed, BILL_REQUESTS hidden), the DPER tile (Deepak left; SITE_EXECUTION hidden), late requests (LATE_REQUESTS hidden). The ARCHIVE*, INSTRUCTIONS tabs were deleted after a Drive backup ("IDS Productivity — archived tabs (backup 2026-12-18)").
+- CONFIG "SCORING WEIGHTS" block is reference-only (nothing reads it). It now shows the real formula: Output 50 / DPR 15 / Punctuality 20 / Hours 15.
+
 ## Reliability fixes (2026-08) — read before touching submission paths
 Root-caused two backend bugs behind reported "sometimes access denied" +
 "task submissions not reflected, no score":
