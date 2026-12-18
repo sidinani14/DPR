@@ -291,8 +291,8 @@ textarea{resize:vertical;min-height:78px;line-height:1.55}
     </div>
   </div>
 
-  <!-- Section 6: Billables reached (EPIC H) -->
-  <div class="card">
+  <!-- Section 6: Billables reached (EPIC H) — retired 2026-12-18 (bills are raised from the CRM form) -->
+  <div class="card" style="display:none">
     <div class="card-head"><div class="card-num">6</div><div class="card-title">Billables reached today</div><div class="card-sub">needs approval</div></div>
     <div class="card-body">
       <div class="field">
@@ -316,7 +316,7 @@ textarea{resize:vertical;min-height:78px;line-height:1.55}
        deliverables list, blockers box and late note were removed — arrival
        comes from the biometric; deliverables repeated Sections 2–4. -->
   <div class="card">
-    <div class="card-head"><div class="card-num">7</div><div class="card-title">How was your day?</div></div>
+    <div class="card-head"><div class="card-num">6</div><div class="card-title">How was your day?</div></div>
     <div class="card-body">
       <div class="mood-grid">
         <label class="mood-opt"><input type="radio" name="mood" value="1"><span class="mood-emoji">😞</span><div class="mood-name">Rough</div></label>
@@ -1815,7 +1815,7 @@ async function submitForm() {
       }
       // EPIC G/H — log client connections + billable requests (separate writes)
       const member = googleUser ? googleUser.name : (document.getElementById('member-name')?.value||'');
-      const conns = collectConnections(), bills = collectBillables();
+      const conns = collectConnections(), bills = [];   // billables retired 2026-12-18
       if (conns.length) await fetch(APPS_SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({action:'logConnections', member, connections:conns, reportDay:data['Report Date']})}).catch(()=>{});
       if (bills.length) await fetch(APPS_SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'},
