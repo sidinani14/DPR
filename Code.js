@@ -218,7 +218,10 @@ function appendFieldWorkRows(entries){
       String(e.type||''), String(e.project||''), String(e.start||''), String(e.end||''),
       parseFloat(e.hours)||0, String(e.notes||''), e.source||'self', 'Approved'];
   });
-  sheet.getRange(sheet.getLastRow()+1, 1, rows.length, 12).setValues(rows);
+  // newest on top: insert under the header, then reset the inherited header formatting
+  sheet.insertRowsBefore(2, rows.length);
+  sheet.getRange(2, 1, rows.length, sheet.getMaxColumns()).setBackground('#FFFFFF').setFontColor('#000000').setFontWeight('normal').setFontStyle('normal');
+  sheet.getRange(2, 1, rows.length, 12).setValues(rows);
 }
 // CRM (Aman) "Field work today" — same shape as DPR's, but CRM's main payload
 // (submitAmanCRM) doesn't carry the DPR-specific Timestamp/Member fields, so
@@ -1093,6 +1096,23 @@ function ensureCols(sheet, n){ var m=sheet.getMaxColumns(); if (m < n) sheet.ins
 // Insert a new data row at the TOP (row 2, just under the header) so the latest
 // entries are visible without scrolling. Use for human-reviewed log tabs only —
 // NOT for tabs whose automation reads the just-written row via getLastRow().
+// Resolve the sheet row a browser-supplied row number refers to, checked by
+// record ID (col A). Rows shift when tabs prepend new entries or get re-sorted,
+// so a row number the page loaded a minute ago can now point at a different
+// record. If the ID still sits at that row, use it; otherwise find the ID;
+// if not found, return 0 (caller refuses). No ID sent (old cached page) →
+// the raw row, as before.
+function rowForId(sheet, row, id){
+  row = parseInt(row, 10) || 0;
+  id = String(id || '').trim();
+  if (!id) return row;
+  var last = sheet.getLastRow();
+  if (row >= 2 && row <= last && String(sheet.getRange(row, 1).getValue() || '').trim() === id) return row;
+  if (last < 2) return 0;
+  var ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) if (String(ids[i][0] || '').trim() === id) return i + 2;
+  return 0;
+}
 function prependRow(sheet, values){
   ensureCols(sheet, values.length);
   sheet.insertRowBefore(2);
@@ -3556,14 +3576,14 @@ function getPendingTasks() {
 // ════════════════════════════════════════════════════════════════
 function logBlockRaised(taskId, assignRow, member, project, taskType, raisedDate, reason, priorStatus, origDeadline){
   var sheet = getOrCreate(BLOCK_LOG_TAB, writeBlockLogHeaders);
-  sheet.appendRow([ nextId(sheet,'BLK-'), taskId, assignRow, member, project, taskType,
+  prependRow(sheet, [ nextId(sheet,'BLK-'), taskId, assignRow, member, project, taskType,
     raisedDate, reason||'', priorStatus||'', origDeadline||'', 'Pending', '', '', '' ]);
 }
 function updateBlockLog(taskId, dispoLabel, reviewedBy, reviewDate, note){
   var sheet = db().getSheetByName(BLOCK_LOG_TAB);
   if (!sheet || sheet.getLastRow() < 2) return;
   var rows = sheet.getDataRange().getValues();
-  for (var i = rows.length-1; i >= 1; i--){   // most-recent pending row for this task
+  for (var i = 1; i < rows.length; i++){   // most-recent pending row for this task (newest rows are on top)
     if (String(rows[i][1]||'') === taskId && String(rows[i][10]||'').trim() === 'Pending'){
       sheet.getRange(i+1,11).setValue(dispoLabel);
       sheet.getRange(i+1,12).setValue(reviewedBy||'');
@@ -3600,8 +3620,8 @@ function getBlockRequests(){
 function disposeBlock(data){
   var sheet = db().getSheetByName(ASSIGN_TAB);
   if (!sheet) return {status:'error', message:'TASK_ASSIGNMENTS not found'};
-  var row = parseInt(data.row,10);
-  if (!row) return {status:'error', message:'no row'};
+  var row = rowForId(sheet, data.row, data.taskId);
+  if (!row) return {status:'error', message:'task not found — reload the page'};
   ensureCols(sheet, COL_BLK_DISPO);
   var r = sheet.getRange(row,1,1,Math.max(sheet.getLastColumn(),COL_BLK_DISPO)).getValues()[0];
   var st = String(r[13]||'').trim(), dp = String(r[COL_BLK_DISPO-1]||'').trim();
@@ -3704,8 +3724,8 @@ function parkTask(data, authEmail){
   if (!isDirector(authEmail)) return {status:'error', code:'forbidden', message:'Only Siddharth can park tasks.'};
   var sheet = db().getSheetByName(ASSIGN_TAB);
   if (!sheet) return {status:'error', message:'TASK_ASSIGNMENTS not found'};
-  var row = parseInt(data.row,10);
-  if (!row) return {status:'error', message:'no row'};
+  var row = rowForId(sheet, data.row, data.taskId);
+  if (!row) return {status:'error', message:'task not found — reload the page'};
   ensureCols(sheet, COL_PARK_REASON);
   var r = sheet.getRange(row,1,1,Math.max(sheet.getLastColumn(),COL_PARK_REASON)).getValues()[0];
   var st = String(r[13]||'').trim();
@@ -3722,7 +3742,7 @@ function parkTask(data, authEmail){
   sheet.getRange(row,COL_BLK_DISPO).setValue('Parked');            // Z disposition
   sheet.getRange(row,COL_PARK_REASON).setValue(data.reason || ''); // AA reason
   var lg = getOrCreate(BLOCK_LOG_TAB, writeBlockLogHeaders);
-  lg.appendRow([ nextId(lg,'BLK-'), String(r[0]||''), row, String(r[3]||''),
+  prependRow(lg, [ nextId(lg,'BLK-'), String(r[0]||''), row, String(r[3]||''),
     String(r[2]||''), String(r[4]||''), today, data.reason||'',
     String(r[COL_BLK_PRIOR-1]||st||''), cellDate(r[COL_BLK_ORIGDL-1])||'',
     'Parked (Direct)', data.by||authEmail, today, data.reason||'' ]);
@@ -3733,8 +3753,8 @@ function unparkTask(data, authEmail){
   if (!isDirector(authEmail)) return {status:'error', code:'forbidden', message:'Only Siddharth can un-park tasks.'};
   var sheet = db().getSheetByName(ASSIGN_TAB);
   if (!sheet) return {status:'error', message:'TASK_ASSIGNMENTS not found'};
-  var row = parseInt(data.row,10);
-  if (!row) return {status:'error', message:'no row'};
+  var row = rowForId(sheet, data.row, data.taskId);
+  if (!row) return {status:'error', message:'task not found — reload the page'};
   ensureCols(sheet, COL_PARK_REASON);
   var r = sheet.getRange(row,1,1,Math.max(sheet.getLastColumn(),COL_PARK_REASON)).getValues()[0];
   if (String(r[13]||'').trim() !== 'Parked') return {status:'error', message:'not parked'};
@@ -3948,7 +3968,7 @@ function submitSocialMediaLog(data){
         'Unplanned task — Social Media: ' + (c.platform||'') + ' ' + (c.contentType||'') + (c.link ? ' — '+c.link : ''));
       taskId = r.taskId;
     }
-    sheet.appendRow([ nextId(sheet,'SM-'), day, member, email, 'Content',
+    prependRow(sheet, [ nextId(sheet,'SM-'), day, member, email, 'Content',
       c.platform||'', c.contentType||'', c.project||'', c.title||'', c.link||'', c.status||'Published', '', '', taskId ]);
     n++;
   });
@@ -3965,17 +3985,17 @@ function submitSocialMediaLog(data){
         notes: 'Unplanned task — Social Media documentation shoot' + (doc.shootType ? ' (' + doc.shootType + ')' : '') });
       taskId = r.taskId || '';
     }
-    sheet.appendRow([ nextId(sheet,'SM-'), day, member, email, 'Documentation',
+    prependRow(sheet, [ nextId(sheet,'SM-'), day, member, email, 'Documentation',
       '', doc.shootType||'', doc.project||'', '', '', '', hrs||'', doc.notes||'', taskId ]);
     n++;
   });
 
   if (data.ideas && String(data.ideas).trim()){
-    sheet.appendRow([ nextId(sheet,'SM-'), day, member, email, 'Idea', '', '', '', '', '', '', '', String(data.ideas).trim(), '' ]);
+    prependRow(sheet, [ nextId(sheet,'SM-'), day, member, email, 'Idea', '', '', '', '', '', '', '', String(data.ideas).trim(), '' ]);
     n++;
   }
   if (data.blockers && String(data.blockers).trim()){
-    sheet.appendRow([ nextId(sheet,'SM-'), day, member, email, 'Blocker', '', '', '', '', '', '', '', String(data.blockers).trim(), '' ]);
+    prependRow(sheet, [ nextId(sheet,'SM-'), day, member, email, 'Blocker', '', '', '', '', '', '', '', String(data.blockers).trim(), '' ]);
     n++;
   }
   return {status:'ok', written:n};
@@ -4414,7 +4434,7 @@ function submitMeetingLog(data, authEmail){
         loggedBy+' (MoM)', 'Medium' ]);
       parkRowIfStalled(aSheet, project);
     }
-    decSheet.appendRow([ f.itemId, logId, project, day, f.cat, f.owner, f.textPolished||f.text, f.deadline, 'Open', autoTaskId ]);
+    prependRow(decSheet, [ f.itemId, logId, project, day, f.cat, f.owner, f.textPolished||f.text, f.deadline, 'Open', autoTaskId ]);
   });
 
   // Register as a client connection so it shows on the projects dashboard
@@ -4565,7 +4585,7 @@ function openDecisionsText(project){
     if (String(rows[i][8]||'').trim() !== 'Open') continue;
     out.push('- ['+String(rows[i][4]||'')+'] '+String(rows[i][6]||'')+(rows[i][7]?(' (due '+cellDate(rows[i][7])+')'):''));
   }
-  return out.slice(-30).join('\n');
+  return out.slice(0, 30).join('\n');   // newest rows are on top → keep the 30 most recent
 }
 
 // Cross-project view of every DECISION_LOG item not yet Done — Client/
@@ -4678,7 +4698,7 @@ function getMeetingApprovals(){
 function approveMeetingLog(data, authEmail){
   var sheet = db().getSheetByName(MEETING_LOG_TAB);
   if (!sheet) return {status:'error', message:'MEETING_LOG not found'};
-  var row = parseInt(data.row,10); if(!row) return {status:'error', message:'no row'};
+  var row = rowForId(sheet, data.row, data.logId); if(!row) return {status:'error', message:'log not found — reload the page'};
   var today = dateStr();
   if (data.disposition === 'reject'){
     sheet.getRange(row,16).setValue('Rejected'); sheet.getRange(row,17).setValue(data.reviewedBy||authEmail||''); sheet.getRange(row,18).setValue(today);
@@ -5392,8 +5412,8 @@ function finalizeMyMeetingLog(data, authEmail){
 function reassignTask(data) {
   var sheet = db().getSheetByName(ASSIGN_TAB);
   if (!sheet) return {status:'error', message:'TASK_ASSIGNMENTS not found'};
-  var row = parseInt(data.row);
-  if (!row || row < 2) return {status:'error', message:'Invalid row'};
+  var row = rowForId(sheet, data.row, data.taskId);
+  if (!row || row < 2) return {status:'error', message:'task not found — reload the page'};
   var newAssignee = String(data.newAssignee||'').trim();
   if (!newAssignee) return {status:'error', message:'No new assignee'};
   var leadName = String(data.leadName||'lead').trim();
@@ -7346,8 +7366,8 @@ function getDirectorPendingItems() {
 function completeDirectorItem(data, authEmail) {
   var sheet = db().getSheetByName(ASSIGN_TAB);
   if (!sheet) return {status:'error', message:'TASK_ASSIGNMENTS not found'};
-  var row = parseInt(data.row, 10);
-  if (!row || row < 2) return {status:'error', message:'Invalid row'};
+  var row = rowForId(sheet, data.row, data.taskId);
+  if (!row || row < 2) return {status:'error', message:'task not found — reload the page'};
   var who = String(sheet.getRange(row, 4).getValue() || '').trim();
   if (!DIRECTOR_NAMES[who]) return {status:'error', message:'Not a director item'};
   var today = dateStr();

@@ -825,12 +825,14 @@ const DIRECTOR_EMAILS = ['sidinani14@gmail.com','siddharth@ideaform.in'];
 function isSiddharth(){
   return !!(window.IDS_USER && DIRECTOR_EMAILS.includes(String(window.IDS_USER.email||'').toLowerCase()));
 }
+// Row numbers can shift (new rows / re-sorts) — always send the task ID too; the server resolves by ID.
+function tidForRow(row){ const t = allTasks.find(x=>x.row===row); return t ? (t.taskId||'') : ''; }
 async function doPark(row){
   const reason = (prompt('Reason for parking (e.g. pending payment):')||'').trim();
   if(reason===null) return;
   try{
     const res = await fetch(APPS_SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'},
-      body: JSON.stringify({action:'parkTask', row, reason, by:(window.IDS_USER&&window.IDS_USER.name)||''})});
+      body: JSON.stringify({action:'parkTask', row, taskId:tidForRow(row), reason, by:(window.IDS_USER&&window.IDS_USER.name)||''})});
     const j = await res.json();
     if(j.status==='ok') setTimeout(loadTasks, 600);
     else alert('Could not park: '+(j.message||'failed'));
@@ -839,7 +841,7 @@ async function doPark(row){
 async function doUnpark(row){
   try{
     const res = await fetch(APPS_SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'},
-      body: JSON.stringify({action:'unparkTask', row})});
+      body: JSON.stringify({action:'unparkTask', row, taskId:tidForRow(row)})});
     const j = await res.json();
     if(j.status==='ok') setTimeout(loadTasks, 600);
     else alert('Could not un-park: '+(j.message||'failed'));
@@ -889,8 +891,8 @@ async function doReassign(row){
   // Parked tasks go through the block-reassign path (no Work-Not-Done penalty); others use reassignTask
   const task = allTasks.find(t=>t.row===row);
   const body = (task && task.status==='Parked')
-    ? {action:'disposeBlock', row, disposition:'reassign', newAssignee, reviewedBy:leadName}
-    : {action:'reassignTask', row, newAssignee, leadName, noFault: task ? reassignNoFault(task) : false};
+    ? {action:'disposeBlock', row, taskId:tidForRow(row), disposition:'reassign', newAssignee, reviewedBy:leadName}
+    : {action:'reassignTask', row, taskId:tidForRow(row), newAssignee, leadName, noFault: task ? reassignNoFault(task) : false};
   try{
     const res = await fetch(APPS_SCRIPT_URL, {method:'POST', headers:{'Content-Type':'text/plain'},
       body: JSON.stringify(body)});

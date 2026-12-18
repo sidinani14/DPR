@@ -349,7 +349,7 @@ function renderBlockRequests(){
 async function disposeBlockAction(row, disposition){
   const lead=document.getElementById('lead-name').value;
   if(!lead){ alert('Select your name (Approving as) first.'); return; }
-  const payload={action:'disposeBlock', row, disposition, reviewedBy:lead};
+  const payload={action:'disposeBlock', row, taskId:((window.blockRequests||[]).find(b=>b.row===row)||{}).taskId||'', disposition, reviewedBy:lead};
   if(disposition==='reschedule'){ payload.newDeadline=document.getElementById('blk-date-'+row).value; if(!payload.newDeadline){ alert('Pick a new date.'); return; } }
   if(disposition==='reassign'){ payload.newAssignee=document.getElementById('blk-asg-'+row).value; if(!payload.newAssignee){ alert('Pick who to reassign to.'); return; } payload.newDeadline=document.getElementById('blk-date-'+row).value||''; }
   const msg=document.getElementById('blk-msg-'+row); if(msg){ msg.textContent='Saving…'; msg.style.color='var(--text3)'; }
@@ -390,7 +390,7 @@ async function completeDirectorItemAction(row){
   if(msg){ msg.textContent='Saving…'; msg.style.color='var(--text3)'; }
   try{
     const r=await fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-      body:JSON.stringify({action:'completeDirectorItem', row, remarks})});
+      body:JSON.stringify({action:'completeDirectorItem', row, taskId:((window.directorItems||[]).find(x=>x.row===row)||{}).taskId||'', remarks})});
     const j=await r.json();
     if(j.status==='ok'){ const card=document.getElementById('di-'+row); if(card){ card.style.opacity=.6;
       card.innerHTML='<div style="color:var(--green);font-weight:600;font-size:12px">✓ Marked complete</div>'; } }
@@ -435,7 +435,7 @@ async function approveMeeting(row){
   const bodyPolished=(document.getElementById('ml-pol-'+row)||{}).value||'';
   try{
     const r=await fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-      body:JSON.stringify({action:'approveMeetingLog', row, disposition:'approve', reviewedBy:lead, bodyPolished})});
+      body:JSON.stringify({action:'approveMeetingLog', row, logId:((window.meetingApprovals||[]).find(x=>x.row===row)||{}).logId||'', disposition:'approve', reviewedBy:lead, bodyPolished})});
     const j=await r.json();
     if(j.status==='ok'){ const card=document.getElementById('ml-'+row); if(card){ card.style.opacity=.6;
       card.innerHTML = j.pdfError
@@ -449,7 +449,7 @@ async function rejectMeeting(row){
   if(!lead){ alert('Select your name first.'); return; }
   try{
     const r=await fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
-      body:JSON.stringify({action:'approveMeetingLog', row, disposition:'reject', reviewedBy:lead})});
+      body:JSON.stringify({action:'approveMeetingLog', row, logId:((window.meetingApprovals||[]).find(x=>x.row===row)||{}).logId||'', disposition:'reject', reviewedBy:lead})});
     const j=await r.json();
     if(j.status==='ok'){ const card=document.getElementById('ml-'+row); if(card){ card.style.opacity=.5; card.innerHTML='<div style="color:#C0392B;font-weight:600;font-size:12px">✗ Rejected</div>'; } }
   }catch(e){}
