@@ -279,6 +279,8 @@ const ROLES = {
   'Shreyas Chourasia': 'Junior Architect',
 };
 
+// Members who left: shown only on reports for weeks that started before this date.
+const DEPARTED_FROM = { 'Aaditya Koshti': '2026-11-30' };
 const TARGETS = {
   'Aaditya Koshti':48,
   'Bhavesh Bhagwat':60, 'Himanshu Malviya':72,
@@ -1039,6 +1041,7 @@ function buildAmanPage(d){
 // ── Main render ────────────────────────────────────────────
 async function loadAndRender(){
   const app = document.getElementById('app');
+  Object.keys(DEPARTED_FROM).forEach(n => { if (WEEK_START >= DEPARTED_FROM[n]) delete ROLES[n]; });
   let statsMap = {}, deepakStats = null, amanStats = null;
 
   if (APPS_SCRIPT_URL !== 'YOUR_APPS_SCRIPT_WEB_APP_URL_HERE') {

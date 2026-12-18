@@ -1134,7 +1134,7 @@ function writeBlockLogHeaders(sheet){
   sheet.getRange(1,1,1,h.length).setValues([h]).setBackground('#8B2020').setFontColor('#FFF').setFontWeight('bold');
   sheet.setFrozenRows(1);
 }
-var EXCLUDED_MEMBERS = ['Simi', 'Khushi Agrawal', 'Aashi Agrawal', 'Achal Rathore', 'Deepak Soni'];  // departed — hidden from all forms & dashboards, no sign-in (Deepak Soni left 2026-11)
+var EXCLUDED_MEMBERS = ['Simi', 'Khushi Agrawal', 'Aashi Agrawal', 'Achal Rathore', 'Deepak Soni', 'Aaditya Koshti'];  // departed — hidden from all forms & dashboards, no sign-in (Deepak Soni left 2026-11; Aaditya Koshti inactive 2026-12)
 // Joiners who start filing on a set day (Siddharth, 2026-11-23): until then
 // they're treated exactly like EXCLUDED_MEMBERS — no sign-in, not on any
 // form/roster, never chased by reminders. From that day they're a normal
@@ -1317,8 +1317,8 @@ function doOptions(e) {
 // ════════════════════════════════════════════════════════════════
 var AUTH_CLIENT_ID = '48052407111-mantkqn708ejp5otfc34nch2ngl8o9ot.apps.googleusercontent.com';
 var AUTH_ALLOWED = {
-  'himanshu.malviya@ideaform.in':1,   // Achal Rathore + Aashi Agrawal (resigned) and Deepak Soni (left 2026-11) removed
-  'poorvi.goyal@ideaform.in':1, 'sahil.maurya@ideaform.in':1, 'aaditya.koshti@ideaform.in':1,
+  'himanshu.malviya@ideaform.in':1,   // Achal Rathore + Aashi Agrawal (resigned), Deepak Soni (left 2026-11), Aaditya Koshti (inactive 2026-12) removed
+  'poorvi.goyal@ideaform.in':1, 'sahil.maurya@ideaform.in':1,
   'aman.raghuwanshi@ideaform.in':1, 'bhavesh.bhagwat@ideaform.in':1,
   'siddharth@ideaform.in':1, 'sidinani14@gmail.com':1, 'astha@ideaform.in':1, 'astha.uch@gmail.com':1
 };
