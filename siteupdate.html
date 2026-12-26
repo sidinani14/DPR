@@ -170,7 +170,7 @@ textarea{min-height:64px;resize:vertical}
 
   <!-- 3 -->
   <section class="card">
-    <div class="card-h"><div class="num">3</div><h2>Work done today</h2><span class="tag" id="elTag">0 tapped</span></div>
+    <div class="card-h"><div class="num">3</div><h2>Work done today</h2><span class="tag" id="elTag">0 selected</span></div>
     <div class="card-b">
       <div id="workRows"></div>
       <button type="button" class="add" id="addWork">+ Add element</button>
@@ -339,7 +339,7 @@ function cnt(k){ return (FILES[k]||[]).length; }
 function fileCount(){ var n=0; Object.keys(FILES).forEach(function(k){ n+=FILES[k].length; }); return n; }
 function refresh(){
   var ex=expandWork(), w=ex.worked.length, c=ex.completed.length;
-  $('elTag').textContent=(w+c)+' tapped'; $('phTag').textContent=cnt('progress')+' photos';
+  $('elTag').textContent=(w+c)+' selected'; $('phTag').textContent=cnt('progress')+' photos';
   var parts=[]; if(cnt('sitelog')) parts.push('site log ✓'); if(cnt('challan')+cnt('bill')) parts.push((cnt('challan')+cnt('bill'))+' challan/bill');
   if(w+c) parts.push((w+c)+' element'+(w+c>1?'s':'')); if(cnt('progress')) parts.push(cnt('progress')+' photo'+(cnt('progress')>1?'s':''));
   $('barMain').textContent = parts.length ? parts.join(' · ') : 'Start with the site log photo';
