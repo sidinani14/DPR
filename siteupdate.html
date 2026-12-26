@@ -107,6 +107,10 @@ textarea{min-height:64px;resize:vertical}
 .legend{display:flex;gap:12px;font-size:12px;color:var(--text3);margin-bottom:12px;flex-wrap:wrap}
 .legend b{font-weight:600}
 .yn{display:flex;gap:8px}
+.wrow{display:grid;grid-template-columns:1fr 124px 28px;gap:6px;align-items:center;margin-bottom:8px}
+.wrow select{padding:10px 26px 10px 10px;font-size:14px;background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%}
+.wrow .x{font-size:16px}
+@media (max-width:400px){.wrow{grid-template-columns:1fr 118px 24px}}
 </style>
 </head>
 <body>
@@ -126,15 +130,6 @@ textarea{min-height:64px;resize:vertical}
   <div class="loading" id="loading">Loading…</div>
   <div class="err" id="err"></div>
 
-  <section class="card hidden" id="pinCard">
-    <div class="card-h"><div class="num">🔒</div><h2>Site PIN</h2></div>
-    <div class="card-b">
-      <input type="password" id="pin" inputmode="numeric" placeholder="PIN from the office">
-      <button class="btn" style="margin-top:10px;width:100%" id="pinGo">Continue</button>
-      <div class="hint">Asked once on this phone.</div>
-    </div>
-  </section>
-
   <div id="form" class="hidden">
 
   <section class="card">
@@ -142,7 +137,7 @@ textarea{min-height:64px;resize:vertical}
       <div id="projWrap" style="margin-bottom:10px"><label class="l">Project</label><select id="project"></select></div>
       <div class="row2">
         <div><label class="l">Date</label><input type="date" id="date"></div>
-        <div><label class="l">Filled by</label><select id="by"></select></div>
+        <div><label class="l">Filled by</label><div id="byName" style="padding:10px 0;font-weight:600"></div></div>
       </div>
       <div id="dayInfo" class="hint"></div>
     </div>
@@ -177,10 +172,9 @@ textarea{min-height:64px;resize:vertical}
   <section class="card">
     <div class="card-h"><div class="num">3</div><h2>Work done today</h2><span class="tag" id="elTag">0 tapped</span></div>
     <div class="card-b">
-      <div class="legend"><span>Tap once: <b style="color:var(--accent)">● worked on</b></span><span>Tap again: <b style="color:var(--green)">✓ completed</b></span><span>Again: clear</span></div>
-      <div id="elsNow"></div>
-      <button type="button" class="mini" id="showMore">+ Other elements (not started yet)</button>
-      <div id="elsMore" class="hidden"></div>
+      <div id="workRows"></div>
+      <button type="button" class="add" id="addWork">+ Add element</button>
+      <div class="hint">Pick the element, then whether it was worked on or completed today. "All of …" covers a whole stage.</div>
       <label class="l">Anything else done today <span class="tag">optional</span></label>
       <input type="text" id="note" placeholder="e.g. shuttering for slab, curing, site cleaning">
     </div>
@@ -232,7 +226,7 @@ textarea{min-height:64px;resize:vertical}
 var API = 'https://script.google.com/macros/s/AKfycbx7WvEhOFpI2R7m0cjS72kFf2xXY_rDidmeVdIaf-WXnRlsi-kI9EG5mvgUNKJdey8ETg/exec';
 
 var L=null, S=blank(), FILES={}, busy=false;
-function blank(){ return {project:'',date:'',by:'',del:'',els:{},note:'',problem:''}; }
+function blank(){ return {project:'',date:'',by:'',del:'',work:[],note:'',problem:''}; }
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -242,63 +236,84 @@ function niceDate(s){ return new Date(s+'T00:00:00').toLocaleDateString('en-IN',
 function me(){ var u=window.IDS_USER; return u&&u.name?{name:u.name,email:u.email||''}:null; }
 function showErr(m){ var e=$('err'); e.textContent=m; e.style.display=m?'block':'none'; if(m) window.scrollTo({top:0,behavior:'smooth'}); }
 
+function send(body){
+  var b=Object.assign({},body,{gtoken: window.IDS_TOKEN||''});
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(function(r){ return r.json(); });
+}
 function call(body){
-  body.pin = store('ids_site_pin')||'';
-  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)})
-    .then(function(r){ return r.json(); })
-    .then(function(j){ if(!j||j.ok===false){ var e=new Error((j&&j.msg)||'Server error'); e.code=j&&j.code; throw e; } return j; });
+  return send(body).then(function(j){
+    if(j && j.code==='AUTH'){   // Google token expired: a wrapped request makes auth.js refresh it, then retry once
+      return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'ping'})})
+        .catch(function(){}).then(function(){ return send(body); });
+    }
+    return j;
+  }).then(function(j){ if(!j||j.ok===false){ var e=new Error((j&&j.msg)||'Server error'); e.code=j&&j.code; throw e; } return j; });
+}
+function whenSignedIn(){   // auth.js shows its own sign-in gate; wait until it has a user (or isn't there, e.g. local file)
+  return new Promise(function(res){
+    var t0=Date.now();
+    (function wait(){ if(window.IDS_USER&&window.IDS_TOKEN || !document.querySelector('script[src="auth.js"]') || Date.now()-t0>60000) res(); else setTimeout(wait,300); })();
+  });
 }
 
 function boot(){
   $('hdrDate').textContent = niceDate(todayStr());
-  if(!store('ids_site_pin')){ $('loading').classList.add('hidden'); $('pinCard').classList.remove('hidden'); return; }
-  var draft=null; try{ draft=JSON.parse(store('ids_site_draft2')||'null'); }catch(e){}
-  call({action:'init', project: draft&&draft.project||'', date: todayStr()}).then(function(j){
-    L=j; $('loading').classList.add('hidden'); $('pinCard').classList.add('hidden'); $('form').classList.remove('hidden');
+  var draft=null; try{ draft=JSON.parse(store('ids_site_draft3')||'null'); }catch(e){}
+  whenSignedIn().then(function(){ return call({action:'init', project: draft&&draft.project||'', date: todayStr()}); }).then(function(j){
+    L=j; $('loading').classList.add('hidden'); $('form').classList.remove('hidden');
     S = (draft && draft.date===j.today) ? Object.assign(blank(),draft) : blank();
     if(!S.project) S.project=j.project.id;
     if(!S.date) S.date=j.today;
-    var m=me(); if(!S.by) S.by = m ? m.name : (store('ids_site_name')||'');
+    S.by = j.user.name;
+    if(!S.work.length) S.work=[{id:'',st:'w'}];
     render(); showDay(j.day);
   }).catch(function(e){
     $('loading').classList.add('hidden');
-    if(e.code==='PIN'){ store('ids_site_pin',null); $('pinCard').classList.remove('hidden'); showErr('Wrong PIN. Ask the office for the site PIN.'); }
-    else showErr('Could not load: '+e.message+'. Check the network and reload.');
+    showErr(e.code==='AUTH' ? e.message : 'Could not load: '+e.message+'. Check the network and reload.');
   });
 }
-$('pinGo').onclick=function(){ var v=$('pin').value.trim(); if(!v) return; store('ids_site_pin',v); showErr(''); $('pinCard').classList.add('hidden'); $('loading').classList.remove('hidden'); boot(); };
 
 function opt(v,t,sel){ return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>'; }
-function shortId(id){ return id.replace(/^GFR SLAB /,'Slab: ').replace(/^GFR /,'').replace(/^FFR SLAB /,'Slab: ').replace(/^FFR /,''); }
+function shortId(id){ return id.replace(/^GFR SLAB /,'GF slab · ').replace(/^GFR /,'GF roof · ').replace(/^FFR SLAB /,'FF slab · ').replace(/^FFR /,'FF roof · ').replace(/^SFR SLAB /,'SF slab · ').replace(/^SFR /,'SF roof · '); }
 
 function render(){
   $('project').innerHTML=L.projects.map(function(p){return opt(p.id,p.name,S.project);}).join('');
   $('projWrap').classList.toggle('hidden',L.projects.length<2);
   $('hdrProject').textContent='Site Daily Report · '+L.project.name;
   $('date').value=S.date; $('date').max=L.today;
-  var names=L.project.team.slice(), m=me();
-  if(m&&names.indexOf(m.name)<0) names.unshift(m.name);
-  if(S.by&&names.indexOf(S.by)<0) names.unshift(S.by);
-  $('by').innerHTML=opt('','Your name',S.by)+names.map(function(n){return opt(n,n,S.by);}).join('');
+  $('byName').textContent=S.by;
   $('note').value=S.note||''; $('problem').value=S.problem||'';
   document.querySelectorAll('[data-del]').forEach(function(b){ b.classList.toggle('on', b.dataset.del===S.del); });
   $('delBox').classList.toggle('hidden', S.del!=='yes');
-  renderEls(); renderFiles(); refresh();
+  renderWork(); renderFiles(); refresh();
 }
 
-function stageBlock(list){
-  var g={}, order=[]; list.forEach(function(e){ if(!g[e.stage]){g[e.stage]=[];order.push(e.stage);} g[e.stage].push(e); });
-  return order.map(function(st){
-    return '<div class="stage"><div class="stage-h"><span>'+esc(st.replace(/^\d+\.\s*/,''))+'</span>'+(g[st].length>2?'<button type="button" class="all" data-stage="'+esc(st)+'">tap all</button>':'')+'</div><div class="els">'+
-      g[st].map(function(e){ var s=S.els[e.id]||''; return '<button type="button" class="el '+s+'" data-el="'+esc(e.id)+'" title="'+esc(e.desc)+'">'+esc(shortId(e.id))+'</button>'; }).join('')+'</div></div>';
+function elOptions(sel){
+  var order=[], g={};
+  L.elements.forEach(function(e){ var k=e.status==='In progress'?'0'+e.stage:'1'+e.stage; if(!g[k]){g[k]=[];order.push(k);} g[k].push(e); });
+  order.sort();
+  return opt('','Select element',sel)+order.map(function(k){
+    var st=k.slice(1).replace(/^\d+\.\s*/,''), list=g[k];
+    var lab=(k.charAt(0)==='0'?'▶ ':'')+st+(k.charAt(0)==='0'?' (in progress)':'');
+    return '<optgroup label="'+esc(lab)+'">'+(list.length>1?opt('ALL:'+k.slice(1),'All of '+st,sel):'')+
+      list.map(function(e){ return opt(e.id, shortId(e.id), sel); }).join('')+'</optgroup>';
   }).join('');
 }
-function renderEls(){
-  var now=L.elements.filter(function(e){return e.status==='In progress'||S.els[e.id];});
-  var more=L.elements.filter(function(e){return e.status!=='In progress'&&!S.els[e.id];});
-  $('elsNow').innerHTML = now.length ? stageBlock(now) : '<div class="hint">No element is in progress — open "Other elements".</div>';
-  $('elsMore').innerHTML = stageBlock(more);
-  $('showMore').classList.toggle('hidden', !more.length);
+function renderWork(){
+  $('workRows').innerHTML=S.work.map(function(w,i){
+    return '<div class="wrow"><select data-w="'+i+'" data-f="id">'+elOptions(w.id)+'</select>'+
+      '<select data-w="'+i+'" data-f="st">'+opt('w','Worked on',w.st)+opt('c','Completed',w.st)+'</select>'+
+      '<button type="button" class="x" data-rmw="'+i+'" title="Remove">✕</button></div>';
+  }).join('');
+}
+function expandWork(){   // -> {worked:[ids], completed:[ids]}; "All of" expands to every open element of that stage
+  var w={}, c={};
+  S.work.forEach(function(r){
+    if(!r.id) return;
+    var ids = r.id.indexOf('ALL:')===0 ? L.elements.filter(function(e){return e.stage===r.id.slice(4);}).map(function(e){return e.id;}) : [r.id];
+    ids.forEach(function(id){ if(r.st==='c'){ c[id]=1; delete w[id]; } else if(!c[id]) w[id]=1; });
+  });
+  return {worked:Object.keys(w), completed:Object.keys(c)};
 }
 
 function renderFiles(){
@@ -323,33 +338,30 @@ function showDay(day){
 function cnt(k){ return (FILES[k]||[]).length; }
 function fileCount(){ var n=0; Object.keys(FILES).forEach(function(k){ n+=FILES[k].length; }); return n; }
 function refresh(){
-  var w=0,c=0; Object.keys(S.els).forEach(function(k){ if(S.els[k]==='w') w++; else if(S.els[k]==='c') c++; });
+  var ex=expandWork(), w=ex.worked.length, c=ex.completed.length;
   $('elTag').textContent=(w+c)+' tapped'; $('phTag').textContent=cnt('progress')+' photos';
   var parts=[]; if(cnt('sitelog')) parts.push('site log ✓'); if(cnt('challan')+cnt('bill')) parts.push((cnt('challan')+cnt('bill'))+' challan/bill');
   if(w+c) parts.push((w+c)+' element'+(w+c>1?'s':'')); if(cnt('progress')) parts.push(cnt('progress')+' photo'+(cnt('progress')>1?'s':''));
   $('barMain').textContent = parts.length ? parts.join(' · ') : 'Start with the site log photo';
   $('barSub').textContent = !cnt('sitelog') ? 'site log photo is required' : (S.del==='' ? 'answer: material delivered today?' : 'ready to send');
-  $('submit').disabled = busy || !cnt('sitelog') || !S.by || S.del==='' || (S.del==='yes' && !cnt('challan') && !cnt('bill'));
-  try{ store('ids_site_draft2', JSON.stringify(S)); }catch(e){}
+  $('submit').disabled = busy || !cnt('sitelog') || S.del==='' || (S.del==='yes' && !cnt('challan') && !cnt('bill'));
+  try{ store('ids_site_draft3', JSON.stringify(S)); }catch(e){}
 }
 
 document.addEventListener('click',function(e){
   var b=e.target.closest('button'); if(!b||!L) return; var ds=b.dataset;
-  if(ds.el){ var cur=S.els[ds.el]||'', nx=cur===''?'w':cur==='w'?'c':''; if(nx) S.els[ds.el]=nx; else delete S.els[ds.el]; b.className='el '+nx; refresh(); }
-  else if(ds.stage){ var ids=L.elements.filter(function(x){return x.stage===ds.stage;}).map(function(x){return x.id;});
-    var first=S.els[ids[0]]||'', nx2=first===''?'w':first==='w'?'c':'';
-    ids.forEach(function(id){ if(nx2) S.els[id]=nx2; else delete S.els[id]; }); renderEls(); refresh(); }
+  if(ds.rmw!==undefined){ S.work.splice(+ds.rmw,1); if(!S.work.length) S.work=[{id:'',st:'w'}]; renderWork(); refresh(); }
   else if(ds.del){ S.del=ds.del; render(); }
   else if(ds.rmf){ FILES[ds.rmf].splice(+ds.i,1); renderFiles(); refresh(); }
 });
-$('showMore').onclick=function(){ $('elsMore').classList.toggle('hidden'); this.textContent=$('elsMore').classList.contains('hidden')?'+ Other elements (not started yet)':'− Hide other elements'; };
+$('addWork').onclick=function(){ var last=S.work[S.work.length-1]; S.work.push({id:'',st:last?last.st:'w'}); renderWork(); refresh(); };
 document.addEventListener('change',onField); document.addEventListener('input',onField);
 function onField(e){
   var el=e.target; if(!L) return;
   if(el.dataset.files&&e.type==='change'){ addFiles(el.dataset.files, el.files); el.value=''; return; }
   if(el.id==='date'&&e.type==='change'){ S.date=el.value; call({action:'day',project:S.project,date:S.date}).then(showDay).catch(function(){}); }
-  else if(el.id==='by'){ S.by=el.value; store('ids_site_name',el.value); }
-  else if(el.id==='project'&&e.type==='change'){ S=Object.assign(blank(),{project:el.value,date:S.date,by:S.by}); FILES={}; store('ids_site_draft2',JSON.stringify(S)); location.reload(); return; }
+  else if(el.dataset.w!==undefined && el.dataset.f){ S.work[+el.dataset.w][el.dataset.f]=el.value; }
+  else if(el.id==='project'&&e.type==='change'){ S=Object.assign(blank(),{project:el.value,date:S.date,by:S.by}); FILES={}; store('ids_site_draft3',JSON.stringify(S)); location.reload(); return; }
   else if(el.id==='note'||el.id==='problem'){ S[el.id]=el.value; }
   else return;
   refresh();
@@ -377,7 +389,7 @@ function urls(k){ return (FILES[k]||[]).map(function(f){return f.url;}).filter(S
 $('submit').onclick=function(){
   showErr(''); busy=true; refresh(); $('submit').textContent='Sending…';
   var hr=new Date().getHours(), visit=(hr%12||12)+(hr<12?'AM':'PM');
-  var worked=[], done=[]; Object.keys(S.els).forEach(function(k){ (S.els[k]==='c'?done:worked).push(k); });
+  var ex=expandWork(), worked=ex.worked, done=ex.completed;
   var area = worked.concat(done).length===1 ? worked.concat(done)[0] : 'Site';
   var jobs=[];
   (FILES.sitelog||[]).forEach(function(f){ jobs.push({f:f,meta:{category:'SITELOG'}}); });
@@ -391,21 +403,20 @@ $('submit').onclick=function(){
     if(job.f.url){ done_++; return; }
     tick('Uploading photo '+(i+1)+' of '+jobs.length+'…');
     return shrink(job.f.file,L.maxPx||2000).then(function(b){
-      return call(Object.assign({action:'upload',project:S.project,date:S.date,by:S.by,fileName:b.name,mimeType:b.mime,data:b.data},job.meta));
+      return call(Object.assign({action:'upload',project:S.project,date:S.date,fileName:b.name,mimeType:b.mime,data:b.data},job.meta));
     }).then(function(r){ job.f.url=r.url; done_++; renderFiles(); });
   }); });
   chain.then(function(){
-    tick('Saving…'); if(!S.sid) S.sid=uid(); var m=me();
-    return call({action:'submit',project:S.project,sid:S.sid,date:S.date,by:S.by,email:m?m.email:'',
+    tick('Saving…'); if(!S.sid) S.sid=uid();
+    return call({action:'submit',project:S.project,sid:S.sid,date:S.date,
       worked:worked,completed:done,note:S.note,problem:S.problem,
       sitelogUrls:urls('sitelog'),challanUrls:S.del==='yes'?urls('challan'):[],billUrls:S.del==='yes'?urls('bill'):[],photoUrls:urls('progress')});
   }).then(function(r){
     $('okText').innerHTML=esc(niceDate(S.date))+' — sent '+esc(r.summary)+'.'+(r.duplicate?'<br><span class="tag">(already sent earlier — nothing doubled)</span>':'');
-    var keep={project:S.project,date:S.date,by:S.by}; S=Object.assign(blank(),keep); FILES={}; store('ids_site_draft2',null);
+    var keep={project:S.project,date:S.date,by:S.by}; S=Object.assign(blank(),keep,{work:[{id:'',st:'w'}]}); FILES={}; store('ids_site_draft3',null);
     $('form').classList.add('hidden'); $('okCard').classList.remove('hidden'); $('bar').classList.add('hidden');
     $('banner').className='banner ok'; $('banner').textContent='Sent · thank you'; window.scrollTo({top:0});
   }).catch(function(e){
-    if(e.code==='PIN') store('ids_site_pin',null);
     showErr('Not sent: '+e.message+'. Your entries are still here — check the network and press Send again (photos already uploaded won\'t upload twice).');
   }).then(function(){ busy=false; $('submit').textContent='Send'; $('prog').style.display='none'; refresh(); });
 };
