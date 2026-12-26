@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#1F3A5F">
+<title>IDS · Site Daily Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Same sign-in as the other team forms. The page also works without it (e.g. opened from a file). -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="auth.js"></script>
+<style>
+:root{--bg:#F5F3EE;--surface:#FFFFFF;--surface2:#F9F8F5;--border:#E2DFD8;--border2:#CBC7BC;--text:#1A1917;--text2:#6B6860;--text3:#9E9B94;--accent:#1F3A5F;--accent-light:#E8EDF4;--green:#2D6A2D;--green-light:#EAF3EA;--amber:#7A4F0A;--amber-light:#FDF3E3;--red:#8B2020;--red-light:#FDEAEA;--radius:10px;--radius-sm:6px;--shadow:0 1px 3px rgba(0,0,0,.06);--mono:'DM Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:96px;font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+.app-header{background:var(--accent);padding:16px 20px 14px;position:sticky;top:0;z-index:100;color:#fff}
+.app-header-inner{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;min-width:0}
+.logo-mark{width:30px;height:30px;border:1.5px solid rgba(255,255,255,.4);border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none}
+.logo-mark svg{width:14px;height:14px;fill:#fff}
+.logo-t1{font-weight:600;font-size:14px;line-height:1.2}
+.logo-t2{font-family:var(--mono);font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo>div:last-child{min-width:0}
+.hdr-date{font-family:var(--mono);font-size:12px;opacity:.8;text-align:right;white-space:nowrap}
+.banner{background:var(--amber-light);color:var(--amber);font-size:13px;text-align:center;padding:8px 16px;border-bottom:1px solid #F0E2C4}
+.banner.ok{background:var(--green-light);color:var(--green);border-color:#D3E6D3}
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border)}
+.num{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.card-h h2{font-size:15px;font-weight:600;flex:1}
+.tag{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.card-b{padding:14px 16px}
+.hint{font-size:12px;color:var(--text3);margin-top:6px;line-height:1.45}
+label.l{display:block;font-size:12px;font-weight:500;color:var(--text2);margin:12px 0 5px}
+label.l:first-child{margin-top:0}
+input[type=text],input[type=number],input[type=date],input[type=password],select,textarea{width:100%;border:1px solid var(--border2);border-radius:var(--radius-sm);padding:10px 11px;background:#fff;font-size:15px;outline:none;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--text3) 50%),linear-gradient(135deg,var(--text3) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+textarea{min-height:64px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--border2);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:440px){.lab{grid-template-columns:1fr;gap:6px}}
+.lab-i{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 6px 6px 10px;background:var(--surface2)}
+.lab-i span{font-size:13px;line-height:1.2}
+.step{display:flex;align-items:center;gap:2px;flex:none}
+.step button{width:32px;height:32px;border:1px solid var(--border2);background:#fff;border-radius:6px;font-size:18px;line-height:1;cursor:pointer}
+.step input{width:38px;text-align:center;border:none;background:transparent;font-family:var(--mono);font-size:15px;padding:0}
+.total{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--text2)}
+.total b{font-family:var(--mono);font-size:16px;color:var(--text)}
+.item{border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:12px;background:var(--surface2);position:relative}
+.item-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.item-h b{font-size:13px;color:var(--accent)}
+.x{border:none;background:none;color:var(--text3);font-size:13px;cursor:pointer;padding:4px}
+.x:hover{color:var(--red)}
+.add{width:100%;border:1.5px dashed var(--border2);background:#fff;border-radius:var(--radius-sm);padding:12px;font-weight:500;color:var(--accent);cursor:pointer}
+.mrow{display:grid;grid-template-columns:1fr 92px 26px;gap:6px;align-items:center;margin-top:6px}
+.mrow .u{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px}
+.mini{font-size:12px;color:var(--accent);background:none;border:none;cursor:pointer;padding:6px 0;font-weight:500}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.thumb{width:64px;height:64px;border-radius:6px;border:1px solid var(--border);background:#eee center/cover no-repeat;position:relative;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text2);font-family:var(--mono);overflow:hidden}
+.thumb .rm{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:12px;cursor:pointer;line-height:20px}
+.thumb.done::after{content:'✓';position:absolute;bottom:2px;right:4px;color:#fff;background:var(--green);border-radius:50%;width:16px;height:16px;font-size:10px;display:flex;align-items:center;justify-content:center}
+.pick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border2);background:#fff;border-radius:var(--radius-sm);padding:9px 12px;font-size:13px;font-weight:500;cursor:pointer}
+.pick input{display:none}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.done-list{font-size:13px;line-height:1.6}
+.done-list a{color:var(--accent)}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-light);color:var(--accent);margin:2px 4px 2px 0}
+.pill.g{background:var(--green-light);color:var(--green)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:100}
+.bar-inner{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.bar-s{flex:1;min-width:0;font-size:13px;line-height:1.35}
+.bar-s small{display:block;color:var(--text3);font-family:var(--mono);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);padding:12px 22px;font-weight:600;font-size:15px;cursor:pointer}
+.btn:disabled{background:var(--border2);cursor:default}
+.btn.sec{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+.err{background:var(--red-light);color:var(--red);border-radius:var(--radius-sm);padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
+.prog{height:4px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:6px;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.hidden{display:none!important}
+.ok-box{text-align:center;padding:28px 18px}
+.ok-box .tick{width:54px;height:54px;border-radius:50%;background:var(--green-light);color:var(--green);font-size:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.ok-box h3{font-size:18px;margin-bottom:6px}
+.ok-box p{color:var(--text2);font-size:14px;line-height:1.5}
+.loading{padding:40px 0;text-align:center;color:var(--text3);font-size:14px}
+</style>
+<style>
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1.5px dashed var(--border2);background:#fff;border-radius:var(--radius);padding:16px;font-weight:600;color:var(--accent);cursor:pointer;font-size:15px}
+.big input{display:none}
+.big.req{border-color:var(--accent)}
+.stage{margin-bottom:12px}
+.stage-h{font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.all{border:none;background:none;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;padding:2px 0}
+.els{display:flex;flex-wrap:wrap;gap:6px}
+.el{border:1px solid var(--border2);background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.el.w{background:var(--accent-light);border-color:var(--accent);color:var(--accent);font-weight:600}
+.el.c{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+.el.w::before{content:'● '}.el.c::before{content:'✓ '}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--text3);margin-bottom:12px;flex-wrap:wrap}
+.legend b{font-weight:600}
+.yn{display:flex;gap:8px}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-header-inner">
+    <div class="logo">
+      <div class="logo-mark"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg></div>
+      <div><div class="logo-t1">Ideaform Design Studio</div><div class="logo-t2" id="hdrProject">Site Daily Report</div></div>
+    </div>
+    <div class="hdr-date" id="hdrDate"></div>
+  </div>
+</header>
+<div class="banner" id="banner">5 minutes before leaving site · photos go straight to Drive</div>
+
+<main class="wrap">
+  <div class="loading" id="loading">Loading…</div>
+  <div class="err" id="err"></div>
+
+  <section class="card hidden" id="pinCard">
+    <div class="card-h"><div class="num">🔒</div><h2>Site PIN</h2></div>
+    <div class="card-b">
+      <input type="password" id="pin" inputmode="numeric" placeholder="PIN from the office">
+      <button class="btn" style="margin-top:10px;width:100%" id="pinGo">Continue</button>
+      <div class="hint">Asked once on this phone.</div>
+    </div>
+  </section>
+
+  <div id="form" class="hidden">
+
+  <section class="card">
+    <div class="card-b">
+      <div id="projWrap" style="margin-bottom:10px"><label class="l">Project</label><select id="project"></select></div>
+      <div class="row2">
+        <div><label class="l">Date</label><input type="date" id="date"></div>
+        <div><label class="l">Filled by</label><select id="by"></select></div>
+      </div>
+      <div id="dayInfo" class="hint"></div>
+    </div>
+  </section>
+
+  <!-- 1 -->
+  <section class="card">
+    <div class="card-h"><div class="num">1</div><h2>Today's site log</h2><span class="tag">required</span></div>
+    <div class="card-b">
+      <label class="big req">📄 Photograph the filled site log<input type="file" accept="image/*,application/pdf" multiple data-files="sitelog"></label>
+      <div class="files" data-show="sitelog"></div>
+      <div class="hint">All pages, flat and readable. Labour, material used and work quantities are taken from this sheet.</div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="card">
+    <div class="card-h"><div class="num">2</div><h2>Material delivered today?</h2></div>
+    <div class="card-b">
+      <div class="yn"><button type="button" class="chip" data-del="no">No</button><button type="button" class="chip" data-del="yes">Yes</button></div>
+      <div id="delBox" class="hidden" style="margin-top:12px">
+        <label class="big">🧾 Photograph each challan<input type="file" accept="image/*,application/pdf" multiple data-files="challan"></label>
+        <div class="files" data-show="challan"></div>
+        <label class="big" style="margin-top:10px">💰 Bill, if the vendor gave one<input type="file" accept="image/*,application/pdf" multiple data-files="bill"></label>
+        <div class="files" data-show="bill"></div>
+        <div class="hint">Write the actual qty received on the challan if it is short.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="card">
+    <div class="card-h"><div class="num">3</div><h2>Work done today</h2><span class="tag" id="elTag">0 tapped</span></div>
+    <div class="card-b">
+      <div class="legend"><span>Tap once: <b style="color:var(--accent)">● worked on</b></span><span>Tap again: <b style="color:var(--green)">✓ completed</b></span><span>Again: clear</span></div>
+      <div id="elsNow"></div>
+      <button type="button" class="mini" id="showMore">+ Other elements (not started yet)</button>
+      <div id="elsMore" class="hidden"></div>
+      <label class="l">Anything else done today <span class="tag">optional</span></label>
+      <input type="text" id="note" placeholder="e.g. shuttering for slab, curing, site cleaning">
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="card">
+    <div class="card-h"><div class="num">4</div><h2>Progress photos</h2><span class="tag" id="phTag">0 photos</span></div>
+    <div class="card-b">
+      <label class="big">📷 Add photos<input type="file" accept="image/*" multiple data-files="progress"></label>
+      <div class="files" data-show="progress"></div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="card">
+    <div class="card-h"><div class="num">5</div><h2>Any problem on site?</h2><span class="tag">optional</span></div>
+    <div class="card-b">
+      <textarea id="problem" placeholder="Material short, labour absent, drawing query, client instruction…"></textarea>
+    </div>
+  </section>
+
+  <section class="card hidden" id="todayCard">
+    <div class="card-h"><div class="num">✓</div><h2>Already sent for this date</h2></div>
+    <div class="card-b done-list" id="todayList"></div>
+  </section>
+  </div>
+
+  <section class="card hidden" id="okCard">
+    <div class="ok-box">
+      <div class="tick">✓</div>
+      <h3>Sent to the office</h3>
+      <p id="okText"></p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px"><button class="btn sec" id="another">Send more for today</button></div>
+    </div>
+  </section>
+</main>
+
+<div class="bar" id="bar">
+  <div class="bar-inner">
+    <div class="bar-s"><span id="barMain">Start with the site log photo</span><small id="barSub"></small>
+      <div class="prog" id="prog"><i id="progI"></i></div></div>
+    <button class="btn" id="submit" disabled>Send</button>
+  </div>
+</div>
+
+<script>
+/* Site Daily Report (short) — backend: Apps Script "Rathi Site Uploads" / IDS Site Update (Code.gs) */
+var API = 'https://script.google.com/macros/s/AKfycbx7WvEhOFpI2R7m0cjS72kFf2xXY_rDidmeVdIaf-WXnRlsi-kI9EG5mvgUNKJdey8ETg/exec';
+
+var L=null, S=blank(), FILES={}, busy=false;
+function blank(){ return {project:'',date:'',by:'',del:'',els:{},note:'',problem:''}; }
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v);}catch(e){ return null; } }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function niceDate(s){ return new Date(s+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}); }
+function me(){ var u=window.IDS_USER; return u&&u.name?{name:u.name,email:u.email||''}:null; }
+function showErr(m){ var e=$('err'); e.textContent=m; e.style.display=m?'block':'none'; if(m) window.scrollTo({top:0,behavior:'smooth'}); }
+
+function call(body){
+  body.pin = store('ids_site_pin')||'';
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if(!j||j.ok===false){ var e=new Error((j&&j.msg)||'Server error'); e.code=j&&j.code; throw e; } return j; });
+}
+
+function boot(){
+  $('hdrDate').textContent = niceDate(todayStr());
+  if(!store('ids_site_pin')){ $('loading').classList.add('hidden'); $('pinCard').classList.remove('hidden'); return; }
+  var draft=null; try{ draft=JSON.parse(store('ids_site_draft2')||'null'); }catch(e){}
+  call({action:'init', project: draft&&draft.project||'', date: todayStr()}).then(function(j){
+    L=j; $('loading').classList.add('hidden'); $('pinCard').classList.add('hidden'); $('form').classList.remove('hidden');
+    S = (draft && draft.date===j.today) ? Object.assign(blank(),draft) : blank();
+    if(!S.project) S.project=j.project.id;
+    if(!S.date) S.date=j.today;
+    var m=me(); if(!S.by) S.by = m ? m.name : (store('ids_site_name')||'');
+    render(); showDay(j.day);
+  }).catch(function(e){
+    $('loading').classList.add('hidden');
+    if(e.code==='PIN'){ store('ids_site_pin',null); $('pinCard').classList.remove('hidden'); showErr('Wrong PIN. Ask the office for the site PIN.'); }
+    else showErr('Could not load: '+e.message+'. Check the network and reload.');
+  });
+}
+$('pinGo').onclick=function(){ var v=$('pin').value.trim(); if(!v) return; store('ids_site_pin',v); showErr(''); $('pinCard').classList.add('hidden'); $('loading').classList.remove('hidden'); boot(); };
+
+function opt(v,t,sel){ return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>'; }
+function shortId(id){ return id.replace(/^GFR SLAB /,'Slab: ').replace(/^GFR /,'').replace(/^FFR SLAB /,'Slab: ').replace(/^FFR /,''); }
+
+function render(){
+  $('project').innerHTML=L.projects.map(function(p){return opt(p.id,p.name,S.project);}).join('');
+  $('projWrap').classList.toggle('hidden',L.projects.length<2);
+  $('hdrProject').textContent='Site Daily Report · '+L.project.name;
+  $('date').value=S.date; $('date').max=L.today;
+  var names=L.project.team.slice(), m=me();
+  if(m&&names.indexOf(m.name)<0) names.unshift(m.name);
+  if(S.by&&names.indexOf(S.by)<0) names.unshift(S.by);
+  $('by').innerHTML=opt('','Your name',S.by)+names.map(function(n){return opt(n,n,S.by);}).join('');
+  $('note').value=S.note||''; $('problem').value=S.problem||'';
+  document.querySelectorAll('[data-del]').forEach(function(b){ b.classList.toggle('on', b.dataset.del===S.del); });
+  $('delBox').classList.toggle('hidden', S.del!=='yes');
+  renderEls(); renderFiles(); refresh();
+}
+
+function stageBlock(list){
+  var g={}, order=[]; list.forEach(function(e){ if(!g[e.stage]){g[e.stage]=[];order.push(e.stage);} g[e.stage].push(e); });
+  return order.map(function(st){
+    return '<div class="stage"><div class="stage-h"><span>'+esc(st.replace(/^\d+\.\s*/,''))+'</span>'+(g[st].length>2?'<button type="button" class="all" data-stage="'+esc(st)+'">tap all</button>':'')+'</div><div class="els">'+
+      g[st].map(function(e){ var s=S.els[e.id]||''; return '<button type="button" class="el '+s+'" data-el="'+esc(e.id)+'" title="'+esc(e.desc)+'">'+esc(shortId(e.id))+'</button>'; }).join('')+'</div></div>';
+  }).join('');
+}
+function renderEls(){
+  var now=L.elements.filter(function(e){return e.status==='In progress'||S.els[e.id];});
+  var more=L.elements.filter(function(e){return e.status!=='In progress'&&!S.els[e.id];});
+  $('elsNow').innerHTML = now.length ? stageBlock(now) : '<div class="hint">No element is in progress — open "Other elements".</div>';
+  $('elsMore').innerHTML = stageBlock(more);
+  $('showMore').classList.toggle('hidden', !more.length);
+}
+
+function renderFiles(){
+  document.querySelectorAll('[data-show]').forEach(function(box){
+    var k=box.getAttribute('data-show'), list=FILES[k]||[];
+    box.innerHTML=list.map(function(f,i){
+      return '<div class="thumb'+(f.url?' done':'')+'" style="'+(f.preview?'background-image:url('+f.preview+')':'')+'">'+(f.preview?'':'PDF')+
+        '<button type="button" class="rm" data-rmf="'+k+'" data-i="'+i+'">✕</button></div>';
+    }).join('');
+  });
+}
+
+function showDay(day){
+  var subs=(day&&day.submissions)||[], up=(day&&day.uploads)||[];
+  if(!subs.length&&!up.length){ $('todayCard').classList.add('hidden'); $('dayInfo').textContent=''; return; }
+  var html=subs.map(function(s){ return '<div><span class="pill g">'+esc(s.by)+'</span> '+esc([s.worked,s.completed?'completed: '+s.completed:''].filter(String).join(' · ')||'photos only')+'</div>'; }).join('');
+  html+=up.map(function(u){ return '<div>• <a href="'+esc(u.url)+'" target="_blank" rel="noopener">'+esc(u.name)+'</a></div>'; }).join('');
+  $('todayList').innerHTML=html; $('todayCard').classList.remove('hidden');
+  $('dayInfo').textContent = subs.length ? 'Already sent once today — send again only for anything new.' : '';
+}
+
+function cnt(k){ return (FILES[k]||[]).length; }
+function fileCount(){ var n=0; Object.keys(FILES).forEach(function(k){ n+=FILES[k].length; }); return n; }
+function refresh(){
+  var w=0,c=0; Object.keys(S.els).forEach(function(k){ if(S.els[k]==='w') w++; else if(S.els[k]==='c') c++; });
+  $('elTag').textContent=(w+c)+' tapped'; $('phTag').textContent=cnt('progress')+' photos';
+  var parts=[]; if(cnt('sitelog')) parts.push('site log ✓'); if(cnt('challan')+cnt('bill')) parts.push((cnt('challan')+cnt('bill'))+' challan/bill');
+  if(w+c) parts.push((w+c)+' element'+(w+c>1?'s':'')); if(cnt('progress')) parts.push(cnt('progress')+' photo'+(cnt('progress')>1?'s':''));
+  $('barMain').textContent = parts.length ? parts.join(' · ') : 'Start with the site log photo';
+  $('barSub').textContent = !cnt('sitelog') ? 'site log photo is required' : (S.del==='' ? 'answer: material delivered today?' : 'ready to send');
+  $('submit').disabled = busy || !cnt('sitelog') || !S.by || S.del==='' || (S.del==='yes' && !cnt('challan') && !cnt('bill'));
+  try{ store('ids_site_draft2', JSON.stringify(S)); }catch(e){}
+}
+
+document.addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b||!L) return; var ds=b.dataset;
+  if(ds.el){ var cur=S.els[ds.el]||'', nx=cur===''?'w':cur==='w'?'c':''; if(nx) S.els[ds.el]=nx; else delete S.els[ds.el]; b.className='el '+nx; refresh(); }
+  else if(ds.stage){ var ids=L.elements.filter(function(x){return x.stage===ds.stage;}).map(function(x){return x.id;});
+    var first=S.els[ids[0]]||'', nx2=first===''?'w':first==='w'?'c':'';
+    ids.forEach(function(id){ if(nx2) S.els[id]=nx2; else delete S.els[id]; }); renderEls(); refresh(); }
+  else if(ds.del){ S.del=ds.del; render(); }
+  else if(ds.rmf){ FILES[ds.rmf].splice(+ds.i,1); renderFiles(); refresh(); }
+});
+$('showMore').onclick=function(){ $('elsMore').classList.toggle('hidden'); this.textContent=$('elsMore').classList.contains('hidden')?'+ Other elements (not started yet)':'− Hide other elements'; };
+document.addEventListener('change',onField); document.addEventListener('input',onField);
+function onField(e){
+  var el=e.target; if(!L) return;
+  if(el.dataset.files&&e.type==='change'){ addFiles(el.dataset.files, el.files); el.value=''; return; }
+  if(el.id==='date'&&e.type==='change'){ S.date=el.value; call({action:'day',project:S.project,date:S.date}).then(showDay).catch(function(){}); }
+  else if(el.id==='by'){ S.by=el.value; store('ids_site_name',el.value); }
+  else if(el.id==='project'&&e.type==='change'){ S=Object.assign(blank(),{project:el.value,date:S.date,by:S.by}); FILES={}; store('ids_site_draft2',JSON.stringify(S)); location.reload(); return; }
+  else if(el.id==='note'||el.id==='problem'){ S[el.id]=el.value; }
+  else return;
+  refresh();
+}
+function addFiles(key,list){
+  FILES[key]=FILES[key]||[];
+  Array.prototype.forEach.call(list,function(f){ FILES[key].push({file:f,url:'',preview:/^image\//.test(f.type)?URL.createObjectURL(f):''}); });
+  renderFiles(); refresh();
+}
+
+function shrink(file,maxPx){
+  if(!/^image\/(jpeg|png|webp|heic|heif)/.test(file.type)) return readB64(file).then(function(b){ return {data:b,mime:file.type||'application/octet-stream',name:file.name}; });
+  return new Promise(function(res){
+    var img=new Image(), u=URL.createObjectURL(file);
+    img.onload=function(){ var s=Math.min(1,maxPx/Math.max(img.width,img.height)), c=document.createElement('canvas');
+      c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(u);
+      res({data:c.toDataURL('image/jpeg',0.85).split(',')[1],mime:'image/jpeg',name:file.name.replace(/\.\w+$/,'')+'.jpg'}); };
+    img.onerror=function(){ URL.revokeObjectURL(u); readB64(file).then(function(b){ res({data:b,mime:file.type,name:file.name}); }); };
+    img.src=u;
+  });
+}
+function readB64(f){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result).split(',')[1]); }; r.onerror=rej; r.readAsDataURL(f); }); }
+function urls(k){ return (FILES[k]||[]).map(function(f){return f.url;}).filter(String); }
+
+$('submit').onclick=function(){
+  showErr(''); busy=true; refresh(); $('submit').textContent='Sending…';
+  var hr=new Date().getHours(), visit=(hr%12||12)+(hr<12?'AM':'PM');
+  var worked=[], done=[]; Object.keys(S.els).forEach(function(k){ (S.els[k]==='c'?done:worked).push(k); });
+  var area = worked.concat(done).length===1 ? worked.concat(done)[0] : 'Site';
+  var jobs=[];
+  (FILES.sitelog||[]).forEach(function(f){ jobs.push({f:f,meta:{category:'SITELOG'}}); });
+  if(S.del==='yes'){ (FILES.challan||[]).forEach(function(f){ jobs.push({f:f,meta:{category:'CHALLAN'}}); });
+                     (FILES.bill||[]).forEach(function(f){ jobs.push({f:f,meta:{category:'BILL'}}); }); }
+  (FILES.progress||[]).forEach(function(f){ jobs.push({f:f,meta:{category:'PROGRESS',area:area,visit:visit}}); });
+  var done_=0,total=jobs.length+1; $('prog').style.display='block';
+  function tick(m){ $('barMain').textContent=m; $('progI').style.width=Math.round(done_/total*100)+'%'; }
+  var chain=Promise.resolve();
+  jobs.forEach(function(job,i){ chain=chain.then(function(){
+    if(job.f.url){ done_++; return; }
+    tick('Uploading photo '+(i+1)+' of '+jobs.length+'…');
+    return shrink(job.f.file,L.maxPx||2000).then(function(b){
+      return call(Object.assign({action:'upload',project:S.project,date:S.date,by:S.by,fileName:b.name,mimeType:b.mime,data:b.data},job.meta));
+    }).then(function(r){ job.f.url=r.url; done_++; renderFiles(); });
+  }); });
+  chain.then(function(){
+    tick('Saving…'); if(!S.sid) S.sid=uid(); var m=me();
+    return call({action:'submit',project:S.project,sid:S.sid,date:S.date,by:S.by,email:m?m.email:'',
+      worked:worked,completed:done,note:S.note,problem:S.problem,
+      sitelogUrls:urls('sitelog'),challanUrls:S.del==='yes'?urls('challan'):[],billUrls:S.del==='yes'?urls('bill'):[],photoUrls:urls('progress')});
+  }).then(function(r){
+    $('okText').innerHTML=esc(niceDate(S.date))+' — sent '+esc(r.summary)+'.'+(r.duplicate?'<br><span class="tag">(already sent earlier — nothing doubled)</span>':'');
+    var keep={project:S.project,date:S.date,by:S.by}; S=Object.assign(blank(),keep); FILES={}; store('ids_site_draft2',null);
+    $('form').classList.add('hidden'); $('okCard').classList.remove('hidden'); $('bar').classList.add('hidden');
+    $('banner').className='banner ok'; $('banner').textContent='Sent · thank you'; window.scrollTo({top:0});
+  }).catch(function(e){
+    if(e.code==='PIN') store('ids_site_pin',null);
+    showErr('Not sent: '+e.message+'. Your entries are still here — check the network and press Send again (photos already uploaded won\'t upload twice).');
+  }).then(function(){ busy=false; $('submit').textContent='Send'; $('prog').style.display='none'; refresh(); });
+};
+$('another').onclick=function(){
+  $('okCard').classList.add('hidden'); $('form').classList.remove('hidden'); $('bar').classList.remove('hidden');
+  $('banner').className='banner'; $('banner').textContent='5 minutes before leaving site · photos go straight to Drive';
+  render(); call({action:'day',project:S.project,date:S.date}).then(showDay).catch(function(){});
+};
+window.addEventListener('beforeunload',function(e){ if(fileCount()&&!busy){ e.preventDefault(); e.returnValue=''; } });
+boot();
+</script>
+</body>
+</html>
