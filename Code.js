@@ -864,6 +864,36 @@ function stampSubmittedAt(sheet, row) {
   sheet.getRange(row, COL_SUBMITTED_AT).setValue(dateStr() + ' ' + new Date().toTimeString().substring(0,5));
 }
 
+// ── Closed tasks leave the approval queue (2026-12-30, Siddharth) ───────
+// A cancelled or reassigned task needs no approval, so Lead Approved goes to
+// 'Yes' and the same work never shows as pending under two people. This earns
+// NO points: every score path requires SelfStatus 'Done' as well as 'Yes'.
+// An app park is temporary (it can be un-parked), so it is not closed, except
+// when its note says the task was reassigned to someone else.
+function isClosedTask(selfStatus, dispo, notes) {
+  var st = String(selfStatus||'').trim(), z = String(dispo||'').trim();
+  if (st === 'Reassigned' || st === 'Work Not Done' || st === 'Cancelled') return true;
+  if (st === 'Blocked' && z === 'Cancelled') return true;
+  return st === 'Parked' && /reassigned to /i.test(String(notes||''));
+}
+function closeApproval(sheet, row, why) {
+  sheet.getRange(row, 17, 1, 3).setValues([['Yes', 'Auto (' + why + ')', dateStr()]]); // Q R S
+}
+// Catches rows closed outside the app (typed in the sheet, or by a connector).
+// Caller must hold the lock.
+// firstRow: sheet row of rows[0]; left out = whole tab, header included.
+function closeApprovalsSweep(sheet, rows, firstRow) {
+  var n = 0, base = firstRow || 1;
+  for (var i = firstRow ? 0 : 1; i < rows.length; i++) {
+    var r = rows[i];
+    if (!String(r[0]||'').trim() || String(r[16]||'').trim() === 'Yes') continue;
+    if (!isClosedTask(r[13], r[COL_BLK_DISPO-1], r[20])) continue;
+    closeApproval(sheet, base+i, String(r[13]).trim() === 'Blocked' || String(r[13]).trim() === 'Cancelled' ? 'cancelled' : 'reassigned');
+    n++;
+  }
+  return n;
+}
+
 // ── Safety net for direct edits on TASK_ASSIGNMENTS ─────────────────────
 // A bare edit typed straight into the sheet (reassigning by overwriting
 // AssignedTo, or flipping SelfStatus to Done) skips all of reassignTask's/
@@ -3646,10 +3676,12 @@ function disposeBlock(data){
   } else if (dispo === 'cancel'){
     sheet.getRange(row,14).setValue('Blocked');                 // keep as record
     sheet.getRange(row,COL_BLK_DISPO).setValue('Cancelled'); label='Cancelled';
+    closeApproval(sheet, row, 'cancelled');
   } else if (dispo === 'reassign'){
     if (!data.newAssignee) return {status:'error', message:'newAssignee required'};
     sheet.getRange(row,14).setValue('Reassigned');              // original released (no penalty)
     sheet.getRange(row,COL_BLK_DISPO).setValue('Reassigned'); label='Reassigned';
+    closeApproval(sheet, row, 'reassigned');
     var n = r.slice(0,23);
     n[0]=nextId(sheet,'T-'); n[3]=data.newAssignee; n[9]=today;
     n[10]=data.newDeadline || origDeadline; n[13]='Not Started';
@@ -3828,6 +3860,7 @@ function reconcileStalledParksLocked(){
   var stalled = stalledProjectSet();
   var rows = sheet.getDataRange().getValues();
   var parked=0, unparked=0;
+  var closed = closeApprovalsSweep(sheet, rows);
   var SKIP = ['Done','Reassigned','Work Not Done'];
   for (var i=1;i<rows.length;i++){
     var r = rows[i];
@@ -3856,7 +3889,7 @@ function reconcileStalledParksLocked(){
       unparked++;
     }
   }
-  return {status:'ok', parked:parked, unparked:unparked};
+  return {status:'ok', parked:parked, unparked:unparked, closed:closed};
 }
 
 // Installable onEdit handler — fires the instant a PROJECTS stage cell (col C)
@@ -3867,6 +3900,18 @@ function reconcileStalledParksLocked(){
 function onProjectsStageEdit(e){
   try {
     if (!e || !e.range) return;
+    // TASK_ASSIGNMENTS: a status typed by hand (cancelled / reassigned) also
+    // closes its approval. This trigger is the one installed on the sheet.
+    if (e.range.getSheet().getName() === ASSIGN_TAB) {
+      var c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
+      var hit = function(c){ return c1 <= c && c <= c2; };
+      if (!hit(14) && !hit(21) && !hit(COL_BLK_DISPO)) return;   // N status, U notes, Z disposition
+      withLock(function(){
+        var sh = e.range.getSheet(), from = Math.max(2, e.range.getRow()), to = Math.min(sh.getLastRow(), e.range.getRow() + e.range.getNumRows() - 1);
+        if (to >= from) closeApprovalsSweep(sh, sh.getRange(from, 1, to - from + 1, COL_BLK_DISPO).getValues(), from);
+      });
+      return;
+    }
     if (e.range.getSheet().getName() !== PROJECTS_TAB) return;
     if (e.range.getColumn() !== 3) return;     // col C = Stage
     reconcileStalledParks();
@@ -5438,6 +5483,8 @@ function reassignTask(data) {
     (existNotes ? existNotes + ' | ' : '') +
     'Reassigned to ' + newAssignee + ' by ' + leadName + ' on ' + today + tag);
 
+  closeApproval(sheet, row, 'reassigned');
+
   // 2. Fresh copy for the new assignee at full points
   var newId = 'T-' + Utilities.getUuid().substring(0,8).toUpperCase();
   var n = orig.slice();
@@ -6392,6 +6439,10 @@ function flagMissedVisits(cadence, history, openTasks) {
 // syncVisitSchedule pass (daily); not deduped, so it repeats daily for as
 // long as a task stays overdue, same as notifyMissedVisits below -- once
 // it's marked Done it drops out on the very next run.
+// Team visit emails are OFF (2026-12-30, Siddharth): no task reminders to the
+// team until tasks and deadlines are cleaned up. Set to true to resume. The
+// digests to Siddharth/Astha are not affected.
+var TEAM_VISIT_EMAILS_ON = false;
 function checkOverdueAssignedVisits(){
   var sheet = db().getSheetByName(ASSIGN_TAB);
   if (!sheet || sheet.getLastRow() < 2) return [];
@@ -6431,7 +6482,7 @@ function checkOverdueAssignedVisits(){
   overdue.forEach(function(o){ (byMember[o.member]=byMember[o.member]||[]).push(o); });
   Object.keys(byMember).forEach(function(member){
     var email = byMember[member][0].email;
-    if (!email) return;
+    if (!email || !TEAM_VISIT_EMAILS_ON) return;
     var items = byMember[member];
     var rowsHtml = items.map(function(o){
       return '<tr><td style="padding:6px 8px;border-bottom:1px solid #E2DFD8">'+mlEsc(o.project)+'</td>'
@@ -6506,6 +6557,7 @@ function notifyMissedVisits(missedList){
 
 // ── Send email notification to assignee ───────────────────────
 function sendVisitNotification(entry, nextDate, hist, isOverdue, email) {
+  if (!TEAM_VISIT_EMAILS_ON) return;
   var lastVisit  = hist.length>0 ? hist[0] : null;
   var lastDateStr= lastVisit ? lastVisit.date+' — '+lastVisit.member : 'No previous visit on record';
   var daysSinceLast = lastVisit ? daysDiff(lastVisit.date, todayStr()) : null;
@@ -7565,6 +7617,7 @@ function getWeeklyStats(weekStart) {
       if (i === 0) return;
       var doneDate = (COL_ACTUALDT > -1 ? cellDate(r[COL_ACTUALDT]) : '') || cellDate(r[COL_STATUSDT]);
       if (String(r[3]||'').trim() === name &&
+          String(r[13]||'').trim() === 'Done' &&   // closed (cancelled/reassigned) rows are 'Yes' too, with no points
           String(r[COL_LEADAPPR]||'').trim() === 'Yes' &&
           doneDate >= mon && doneDate <= outputUpper) {
         var pts = parseFloat(r[8]) || 0;
@@ -9749,6 +9802,7 @@ function getAmanWeeklyStats(weekStart, member) {
       var ar2 = as2Rows[ji];
       if (String(ar2[3]||'').trim().toLowerCase() !== whoLC) continue;
       var doneDate2 = (COL_ACTDT2 > -1 ? cellDate(ar2[COL_ACTDT2]) : '') || cellDate(ar2[COL_STATDT2]);
+      if (String(ar2[13]||'').trim() !== 'Done') continue;   // closed (cancelled/reassigned) rows are 'Yes' too, with no points
       if (String(ar2[COL_LEADAP2]||'').trim() !== 'Yes' || !doneDate2 || doneDate2 < mon || doneDate2 > sat) continue;
       var pts2 = parseFloat(ar2[8]) || 0;
       amanApprovedPts += pts2;
